@@ -1,32 +1,32 @@
-# React + TypeScript + Vite
+# Ajo Fiber
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Rotating savings circles (ajo) for Nigerian market traders and small businesses, powered by Fiber Network on Nervos CKB.
 
-Currently, two official plugins are available:
+## Problem
+Market traders in Nigeria rely on informal rotating savings groups (ajo/esusu). These groups are useful but often suffer from:
+- Lack of transparency
+- Delayed or missed contributions
+- High trust requirements
+- No automatic payouts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Solution
+Ajo Fiber brings these circles on-chain using Fiber Network:
+- Members contribute a fixed amount each round via fast, low-cost Fiber payments (RUSD)
+- The pot is automatically paid to the scheduled member
+- Full history and payout schedule are visible to everyone
+- Built for mobile use by traders
 
-## React Compiler
+## Current Status
+- Working frontend demo
+- Fiber + RUSD integration layer (invoice creation and payment flow)
+- Ready for real Fiber WASM node connection
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech
+- React + TypeScript + Vite
+- Fiber Network (payment channels on CKB)
+- RUSD stablecoin
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Run locally
+```bash
+npm install
+npm run dev
