@@ -1,10 +1,10 @@
-// Fiber + RUSD integration layer
-// Currently structured for real Fiber invoices; will connect to WASM node next
+import { Fiber, randomSecretKey } from "@nervosnetwork/fiber-js"
+import { parseDocument } from "yaml"
 
 export const RUSD_SCRIPT = {
-  code_hash: '0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a',
-  hash_type: 'type' as const,
-  args: '0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b',
+  code_hash: "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+  hash_type: "type" as const,
+  args: "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b",
 }
 
 export type FiberPaymentResult = {
@@ -14,14 +14,60 @@ export type FiberPaymentResult = {
   error?: string
 }
 
-export class FiberService {
+class FiberService {
+  private fiber: Fiber | null = null
   private connected = false
 
   async connect(): Promise<boolean> {
-    // TODO: Initialize real Fiber WASM node on testnet
-    this.connected = true
-    console.log('Fiber service ready (RUSD mode)')
-    return true
+    try {
+      this.fiber = new Fiber()
+      const config = parseDocument(
+        this.fiber.getDefaultConfig("testnet", "https://testnet.ckbapp.dev/"),
+        { schema: "failsafe" }
+      )
+
+      // Browser-friendly settings
+      config.setIn(["fiber", "listening_addr"], "/ip4/127.0.0.1/tcp/8228")
+      config.setIn(["fiber", "bootnode_addrs"], [
+        "/dns4/thrall.fiber.channel/tcp/443/wss/p2p/Qmes1EBD4yNo9Ywkfe6eRw9tG1nVNGLDmMud1xJMsoYFKy",
+        "/dns4/onyxia.fiber.channel/tcp/443/wss/p2p/QmdyQWjPtbK4NWWsvy8s69NGJaQULwgeQDT5ZpNDrTNaeV",
+      ])
+      config.setIn(["fiber", "announce_listening_addr"], false)
+
+      // Add RUSD to whitelist
+      config.setIn(["ckb", "udt_whitelist"], [
+        {
+          name: "RUSD",
+          script: RUSD_SCRIPT,
+          cell_deps: [
+            {
+              type_id: {
+                code_hash: "0x00000000000000000000000000000000000000000000000000545950455f4944",
+                hash_type: "type",
+                args: "0x97d30b723c0b2c66e9cb8d4d0df4ab5d7222cbb00d4a9a2055ce2e5d7f0d8b0f",
+              },
+            },
+          ],
+          auto_accept_amount: "1000000000",
+        },
+      ])
+
+      await this.fiber.start(
+        config.toString({ lineWidth: 0 }),
+        randomSecretKey(),
+        randomSecretKey(),
+        undefined,
+        "info",
+        "/wasm"
+      )
+
+      this.connected = true
+      console.log("Fiber WASM node started (testnet + RUSD)")
+      return true
+    } catch (e) {
+      console.error("Fiber connect failed", e)
+      return false
+    }
   }
 
   isConnected() {
@@ -29,23 +75,29 @@ export class FiberService {
   }
 
   async createRusdInvoice(amountNaira: number, description: string): Promise<string> {
-    // Placeholder rate: 1 RUSD ≈ ₦1,500
-    const rusdAmount = Math.round((amountNaira / 1500) * 100_000_000)
-    const invoice = `fibt${rusdAmount.toString(16)}-ajo-${Date.now()}`
-    console.log('Created RUSD invoice', { amountNaira, rusdAmount, invoice, description })
-    return invoice
+    if (!this.fiber) throw new Error("Not connected")
+    // 1 RUSD ≈ ₦1,500 (placeholder)
+    const rusdBaseUnits = Math.round((amountNaira / 1500) * 100_000_000)
+    const result = await this.fiber.invokeCommand("new_invoice", [{
+      amount: "0x" + rusdBaseUnits.toString(16),
+      currency: "Fibt",
+      description,
+      udt_type_script: RUSD_SCRIPT,
+    }])
+    return result.invoice_address
   }
 
   async payInvoice(invoice: string): Promise<FiberPaymentResult> {
-    if (!this.connected) {
-      return { success: false, error: 'Fiber not connected' }
-    }
-    // Simulate network delay (will be replaced with real Fiber call)
-    await new Promise(r => setTimeout(r, 1200))
-    return {
-      success: true,
-      paymentHash: '0x' + Math.random().toString(16).slice(2, 18),
-      invoice,
+    if (!this.fiber) return { success: false, error: "Not connected" }
+    try {
+      const result = await this.fiber.invokeCommand("send_payment", [{ invoice }])
+      return {
+        success: true,
+        paymentHash: result.payment_hash || result.hash,
+        invoice,
+      }
+    } catch (e: any) {
+      return { success: false, error: e.message || "Payment failed" }
     }
   }
 }
